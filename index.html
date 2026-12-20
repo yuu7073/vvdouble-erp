@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鼎新匯入轉換</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#F3F4F8;--surface:#FFFFFF;--border:#E1E4EE;--muted:#8A90A6;--text:#1B1E2D;--accent:#4A5FD4;--accent-h:#3347B8;--soft:#EEF1FF;--danger:#D64545;--danger-bg:#FDEEEE;--success:#1D9E75;--success-bg:#E8F7F1;--warn:#D4921A;--warn-bg:#FFF6E5}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans TC',system-ui,sans-serif;font-size:14px}
+button,input,select,textarea{font-family:inherit;font-size:inherit}
+.top{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:28px;height:56px;position:sticky;top:0;z-index:5}
+.brand{font-weight:700;letter-spacing:.02em}
+.brand small{color:var(--muted);font-weight:400;margin-left:8px}
+.tabs{display:flex;gap:4px;height:100%}
+.tab{border:0;background:none;padding:0 14px;height:100%;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:500}
+.ver{margin-left:auto;color:var(--muted);font-size:12px}
+.ver i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ccc;margin-right:6px}
+.ver i.ok{background:var(--success)}.ver i.bad{background:var(--danger)}
+.wrap{max-width:1280px;margin:0 auto;padding:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.drop{border:2px dashed var(--border);border-radius:12px;padding:36px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s}
+.drop.over,.drop:hover{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.drop b{color:var(--text);font-weight:500}
+.row{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:#fff;color:var(--text);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.btn{border:1px solid var(--border);background:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;color:var(--text)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-h)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-size:13px}
+.chip.bad{background:var(--danger-bg);color:var(--danger)}
+.chip.good{background:var(--success-bg);color:var(--success)}
+.issues{border-left:3px solid var(--danger);padding:4px 0 4px 14px;margin-bottom:16px}
+.issue{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.issue:last-child{border-bottom:0}
+.issue .tag{background:var(--danger-bg);color:var(--danger);border-radius:6px;padding:2px 8px;font-size:12px}
+.issue .val{font-weight:500}
+.issue .cnt{color:var(--muted);font-size:12px}
+.issue .fix{margin-left:auto;display:flex;gap:6px;align-items:center}
+.issue .fix input{width:90px}.issue .fix select{min-width:160px}
+.tbl{overflow:auto;border:1px solid var(--border);border-radius:10px;max-height:60vh}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left}
+th{background:#F7F8FC;position:sticky;top:0;color:var(--muted);font-weight:500;z-index:1}
+tr:hover td{background:#FAFBFF}
+td.bad{background:var(--danger-bg);color:var(--danger)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.subtab{border:1px solid var(--border);background:#fff;border-radius:999px;padding:5px 14px;cursor:pointer;color:var(--muted)}
+.subtab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.subtab small{opacity:.7;margin-left:4px}
+td input{border:0;background:transparent;width:100%;min-width:60px;padding:2px 0}
+td input:focus{outline:none;border-bottom:1px solid var(--accent)}
+.x{color:var(--muted);cursor:pointer;border:0;background:none;padding:0 6px}
+.x:hover{color:var(--danger)}
+.muted{color:var(--muted)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.hide{display:none!important}
+textarea.paste{width:100%;min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.alias{display:inline-block;background:#F1F2F7;border-radius:6px;padding:1px 7px;margin:1px 3px 1px 0;font-size:12px}
+.alias b{cursor:pointer;margin-left:4px;color:var(--muted)}
+.alias b:hover{color:var(--danger)}
+#gate{display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+body.locked #gate{display:flex}
+body.locked .top,body.locked .wrap{display:none}
+.gatecard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:32px 28px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px}
+.gatecard .brand{margin-bottom:6px}
+.gatecard input{border:1px solid var(--border);border-radius:8px;padding:9px 10px;background:#fff;color:var(--text);outline:none;width:100%}
+.gatecard input:focus{border-color:var(--accent)}
+.linkbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0;align-self:center}
+.linkbtn:hover{color:var(--accent)}
+.gateerr{min-height:18px;font-size:12px;color:var(--danger);text-align:center}
+.who{margin-left:12px}
+.ver .linkbtn{margin-left:10px}
+@media (max-width:720px){.top{padding:0 14px;gap:14px}.wrap{padding:14px}.issue .fix{margin-left:0;width:100%}}
+</style>
+</head>
+<body class="locked">
+<div id="gate">
+  <form class="gatecard" id="loginForm">
+    <div class="brand">鼎新匯入轉換<small>VV DOUBLE</small></div>
+    <div class="field"><label for="lgEmail">信箱</label><input type="email" id="lgEmail" autocomplete="username" required></div>
+    <div class="field"><label for="lgPw">密碼</label><input type="password" id="lgPw" autocomplete="current-password" required></div>
+    <button class="btn primary" id="lgGo" type="submit">登入</button>
+    <button class="linkbtn" id="lgReset" type="button">忘記密碼</button>
+    <div class="gateerr" id="lgErr"></div>
+  </form>
+</div>
+<div class="top">
+  <div class="brand">鼎新匯入轉換<small>VV DOUBLE</small></div>
+  <div class="tabs">
+    <button class="tab on" data-tab="conv">轉檔</button>
+    <button class="tab" data-tab="tables">對照表</button>
+  </div>
+  <div class="ver"><i id="dbdot"></i><span id="dbtxt">連線中</span> · 2026-11-22 05:10<span class="who" id="who"></span><button class="linkbtn" id="logout" type="button">登出</button></div>
+</div>
+
+<div class="wrap">
+<!-- ===== 轉檔 ===== -->
+<section id="tab-conv">
+  <div class="card">
+    <div class="drop" id="drop"><b>拖入數碼動量匯出檔</b><br>或點選檔案（xlsx / xls / csv）<input type="file" id="file" accept=".xlsx,.xls,.csv" class="hide"></div>
+    <div class="row" style="margin-top:16px">
+      <div class="field"><label>採購人員</label><select id="buyer"></select></div>
+      <div class="field"><label>人民幣匯率</label><input type="number" id="rate" value="5" step="0.1" style="width:90px"></div>
+      <div class="field"><label>品牌</label><input type="text" id="brand" value="VV" style="width:70px"></div>
+      <div class="field"><label>主要庫別</label><input type="text" id="wh" value="B01" style="width:70px"></div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" id="run" disabled>轉換</button></div>
+      <div class="field muted" id="srcinfo"></div>
+    </div>
+  </div>
+
+  <div class="card hide" id="result">
+    <div class="chips" id="chips"></div>
+    <div class="issues hide" id="issues"></div>
+    <div class="actions">
+      <button class="btn primary" id="dlErp" disabled>下載鼎新匯入檔</button>
+      <button class="btn" id="dlBar">下載條碼對照表</button>
+      <button class="btn" id="cpWx">複製微信通知</button>
+      <span class="muted" id="fname" style="align-self:center"></span>
+    </div>
+    <div class="tbl" id="preview"></div>
+  </div>
+</section>
+
+<!-- ===== 對照表 ===== -->
+<section id="tab-tables" class="hide">
+  <div class="card">
+    <div class="subtabs" id="subtabs"></div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn sm" id="addRow">＋ 新增一列</button>
+      <button class="btn sm" id="togglePaste">貼上 Excel 覆蓋</button>
+      <input type="text" id="filter" placeholder="搜尋" style="margin-left:auto;width:200px">
+    </div>
+    <div class="hide" id="pasteBox" style="margin-bottom:12px">
+      <textarea class="paste" id="pasteTa" placeholder="從 Excel 複製整張表（含或不含標題列）貼到這裡"></textarea>
+      <div class="actions"><button class="btn primary sm" id="pasteGo">覆蓋此表</button><button class="btn sm" id="pasteCancel">取消</button></div>
+    </div>
+    <div class="tbl" id="tgrid"></div>
+  </div>
+</section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== VV DOUBLE 鼎新匯入轉換核心 ===== */
+const ERP = (() => {
+  // 名稱正規化：去括號內容、空白、全形轉半形、小寫
+  function norm(s) {
+    if (s === null || s === undefined) return '';
+    s = String(s);
+    s = s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    s = s.replace(/[（(][^()（）]*[)）]/g, '');
+    s = s.replace(/[\s_\-·．.、,，/／]/g, '');
+    return s.toLowerCase();
+  }
+
+  // 建索引：vendor 支援 aliases
+  function buildIndex(tables) {
+    const idx = {
+      color: new Map(), size: new Map(), vendor: new Map(), midcat: new Map(),
+      category: new Map(), season: new Map(), buyer: new Map(), promo: new Map(), fit: new Map()
+    };
+    const pk = n => norm(n).replace(/組合|\$|nt/g, '');
+    (tables.category || []).forEach(r => {
+      if (r.group === '促銷組合' && r.name != null) { idx.promo.set(norm(r.name), r); idx.promo.set(pk(r.name), r); }
+      if (r.group === '版型' && r.name != null) idx.fit.set(norm(r.name), r);
+    });
+    (tables.midcat || []).forEach(r => { if (r.name != null && /^H/.test(String(r.code))) { if (!idx.promo.has(pk(r.name))) idx.promo.set(pk(r.name), r); } });
+    (tables.color || []).forEach(r => { if (r.name != null) idx.color.set(norm(r.name), r); });
+    (tables.size || []).forEach(r => { if (r.name != null) idx.size.set(norm(r.name), r); });
+    (tables.vendor || []).forEach(r => {
+      if (r.name != null) idx.vendor.set(norm(r.name), r);
+      (r.aliases || []).forEach(a => idx.vendor.set(norm(a), r));
+    });
+    (tables.midcat || []).forEach(r => { if (r.name != null) idx.midcat.set(norm(r.name), r); });
+    (tables.category || []).forEach(r => { if (r.code != null) idx.category.set(String(r.code), r); });
+    (tables.season || []).forEach(r => { if (r.code != null) idx.season.set(String(r.code), r); });
+    (tables.buyer || []).forEach(r => { if (r.code != null) idx.buyer.set(String(r.code), r); });
+    return idx;
+  }
+
+  // 解析數碼動量匯出：找到「產品代號」標題列，取 14 欄，到空白/筆數列為止
+  function parseSource(aoa) {
+    let h = -1;
+    for (let i = 0; i < Math.min(aoa.length, 30); i++) {
+      if (aoa[i] && String(aoa[i][0]).trim() === '產品代號') { h = i; break; }
+    }
+    if (h < 0) throw new Error('找不到「產品代號」標題列');
+    const rows = [];
+    for (let i = h + 1; i < aoa.length; i++) {
+      const r = aoa[i] || [];
+      const code = r[0];
+      if (code === null || code === undefined || code === '') continue;
+      if (typeof code === 'number' || !/^[0-9]{2}[A-Z]{2}[0-9]{4}-/.test(String(code).trim())) continue;
+      rows.push({
+        sku: String(r[0]).trim(), name: r[1] == null ? '' : String(r[1]).trim(),
+        style: r[2] == null ? '' : String(r[2]).trim(), styleName: r[3] == null ? '' : String(r[3]).trim(),
+        spec: r[4], color: r[5] == null ? '' : String(r[5]).trim(), size: r[6] == null ? '' : String(r[6]).trim(),
+        vendorSku: r[7], bigCat: r[8], midCat: r[9] == null ? '' : String(r[9]).trim(), smallCat: r[10],
+        vendor: r[11] == null ? '' : String(r[11]).trim(), cost: num(r[12]), price: num(r[13])
+      });
+    }
+    return rows;
+  }
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    if (typeof v === 'number') return v;
+    const n = Number(String(v).replace(/[,$\s]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+  function toNumIfNumeric(v) {
+    if (typeof v === 'number') return v;
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim();
+    return /^\d+$/.test(s) ? Number(s) : s;
+  }
+  function round0(x) { return Math.round(x); }
+
+  // 標題四列（與鼎新區 sheet 相同）
+  const HEADER = [
+    ['序　　號','1','2','3','4','5','6','7',null,'8',null,null,9,'9','115',null,'10',null,'11',null,'12',null,'13',null,'14',null,'15',null,'16',null,'114',null,'114',null,'114',null,17,67,32,43,44,45,46,100,47,101,51,52,null,null,null,null,null,'季別\n撈英文','季別\n英文轉數字','取前二碼','取後四碼','全數字的\n貨號','上架次序','年度','廠商名稱','廠商代號轉換'],
+    ['欄　　位','品號','品名','款式代號','款式名稱','規格','尺寸組代號','尺寸代號','尺寸名稱','顏色代號','顏色名稱','條碼','貨號','庫存單位','[品號分類一]','[品號分類一]','[品號分類二]','[品號分類二]','[品號分類三]','[品號分類三]','[品號分類四]','[品號分類四]','品號分類五','[品號分類五]','品號分類六','[品號分類六]','品號分類七','[品號分類七]','品號分類八','[品號分類八]','品號分類九','[品號分類九]','品號分類A','[品號分類A]','品號分類B','[品號分類B]','主要庫別','採購人員','主供應商','檢驗方式','超收管理','超收率%','標準進價','標準進價含稅','標準售價','標準售價含稅','零售價','零售價含稅','最近進價含稅','最近進價幣別','最近進價原幣金額','最近進價本幣金額','銷售日期','季別\n撈英文','季別\n英文轉數字','取前二碼','取後四碼','全數字的\n貨號','上架次序','年度','廠商名稱','廠商代號轉換'],
+    ['欄位名稱','MB001','MB002','MB628',null,'MB003',null,null,null,null,null,null,'MB080','MB004','MB005',null,'MB006',null,'MB007',null,'MB008',null,'MB111',null,'MB112',null,'MB113',null,'MB114',null,'MB115',null,'MB115',null,'MB115',null,'MB017','MB067','MB032','MB043','MB044','MB045','MB046','MB100','MB047','MB101','MB051','MB052','MB102','MB048','MB049','MB050','MB655','季別\n撈英文','季別\n英文轉數字','取前二碼','取後四碼','全數字的\n貨號','上架次序','年度','廠商名稱','廠商代號轉換'],
+    ['欄位說明','貨號\n有套公式 (勿調整)','商品名稱(名稱/顏色/尺寸)\n有套公式 (勿調整)','組頭代號','組頭名稱','上架日期','有套公式 \n(勿調整)','有套公式 \n(勿調整)',null,'有套公式 \n(勿調整)',null,'有套公式 \n(勿調整)','廠商貨號','庫存單位\n(不可空白)','會計\n預設為:001','有套公式 \n(勿調整)','品牌\n有下拉式選單','有套公式 \n(勿調整)','年度\n有下拉式選單','有套公式 \n(勿調整)','季節\n有下拉式選單','有套公式 \n(勿調整)','上架次序\n有下拉式選單','有套公式 \n(勿調整)','上身/外套類\n(AD)\n有下拉式選單','有套公式 \n(勿調整)','下身/連身/套裝類\n(BC)\n有下拉式選單','有套公式 \n(勿調整)','配件/鞋類\n(EF)\n有下拉式選單','有套公式 \n(勿調整)','版型\n有下拉式選單','有套公式 \n(勿調整)','促銷組合\n有下拉式選單','有套公式 \n(勿調整)','商品大類\n有下拉式選單','有套公式 \n(勿調整)','請填:B01\n進貨處理區','採購員工代號\n有下拉式選單','廠商代號\n有套公式 (勿調整)','預設為:0\n免檢','[Y]','[0.1]=10%','標準進價\n需特別注意台灣廠商\n中國-人民幣;台灣-台幣','[N]','標準售價','[Y]','零售價\n有套公式 (勿調整)','[Y]','[N]','最近進價\nRMB人民幣\nNTD台幣\n有套公式 (勿調整)','最近進價\n原幣金額\n有套公式 (勿調整)','最近進價(標準成本)\n本國幣別(需特別注意台灣廠商)\n有套公式 (勿調整)','上架日期','季別\n撈英文','季別\n英文轉數字','取前二碼','取後四碼','全數字的\n貨號','上架次序','年度','請自行填入\n廠商名稱','廠商代號轉換\n有套公式 (勿調整)']
+  ];
+
+  /**
+   * 轉換
+   * @param rows parseSource 結果
+   * @param tables 對照表
+   * @param opt { buyer:'A045', rate:5, brand:'VV', warehouse:'B01' }
+   * @returns { out:[[...62欄]], issues:[{row,sku,field,value,msg}] }
+   */
+  function convert(rows, tables, opt) {
+    const idx = buildIndex(tables);
+    const rate = Number(opt.rate) || 5;
+    const buyer = opt.buyer || '';
+    const brand = opt.brand || 'VV';
+    const wh = opt.warehouse || 'B01';
+    const out = [], issues = [];
+    const catName = c => { const r = idx.category.get(String(c)); return r ? r.name : ' '; };
+
+    rows.forEach((s, i) => {
+      const issue = (field, value, msg) => issues.push({ row: i + 1, sku: s.sku, field, value, msg });
+      const style = s.style || s.sku.split('-')[0];
+      const yy = style.slice(0, 2), seasonCode = style.slice(2, 4), tail = style.slice(-4), order = tail.slice(0, 2);
+      const year = Number('20' + yy);
+      const season = idx.season.get(seasonCode);
+      if (!season) issue('季別', seasonCode, '季別代號查無');
+      const seasonNum = season ? String(season.num) : '';
+      const sizeR = idx.size.get(norm(s.size));
+      if (!sizeR) issue('尺寸', s.size, '尺寸查無對照');
+      const colorR = idx.color.get(norm(s.color));
+      if (!colorR) issue('顏色', s.color, '顏色查無對照');
+      const vendorR = idx.vendor.get(norm(s.vendor));
+      if (!vendorR) issue('廠商', s.vendor, '廠商查無對照');
+      const midR = idx.midcat.get(norm(s.midCat));
+      if (!midR) issue('中類', s.midCat, '中類查無對照');
+      const midCode = midR ? String(midR.code) : null;
+      const catR = midCode ? idx.category.get(midCode) : null;
+      if (midCode && !catR) issue('中類', midCode, '品號分類表無此代號');
+      const major = catR ? catR.major : null;
+      if (midCode && !major) issue('商品大類', midCode, '品號分類表缺商品大類');
+      const letter = midCode ? midCode[0] : '';
+      const colAD = /[AD]/.test(letter) ? midCode : null;
+      const colBC = /[BC]/.test(letter) ? midCode : null;
+      const colEF = /[EF]/.test(letter) ? midCode : null;
+      let promoCode = null;
+      const sc = s.smallCat == null ? '' : String(s.smallCat).trim();
+      if (sc) {
+        const pr = idx.promo.get(norm(sc)) || idx.promo.get(norm(sc).replace(/組合|\$|nt/g, ''));
+        if (pr) promoCode = String(pr.code); else issue('小類', sc, '小類（促銷組合）查無對照');
+      }
+      if (!idx.category.get(String(year))) issue('年度', year, '品號分類表無此年度');
+      if (!idx.category.get(order)) issue('上架次序', order, '品號分類表無此上架次序');
+
+      const sizeCode = sizeR ? sizeR.code : null;
+      const sizeCodeStr = sizeR ? String(sizeR.code) : '';
+      const colorCode = colorR ? String(colorR.code) : '';
+      const numCode = yy + seasonNum + tail;
+      const barcode = numCode + colorCode + sizeCodeStr;
+      const sku = `${style}-${colorCode}-${s.size}`;
+      if (sku !== s.sku) issue('品號', s.sku, `重算品號為 ${sku}，與數碼動量不同`);
+
+      const cur = vendorR ? String(vendorR.cur || 'NTD').toUpperCase() : '';
+      const isRMB = cur === 'RMB';
+      const costOrig = isRMB ? round0(s.cost / rate) : round0(s.cost);
+      const costLocal = isRMB ? round0(costOrig * rate) : costOrig;
+      if (isRMB && costOrig > 0 && Math.abs(costLocal - s.cost) > rate / 2) issue('成本', s.cost, `台幣成本 ${s.cost} 不能被匯率 ${rate} 整除，回推為 ${costLocal}`);
+      if (s.cost === 0) issue('成本', 0, '標準成本為 0');
+      if (s.price === 0) issue('零售價', 0, '零售價為 0');
+
+      const spec = toNumIfNumeric(s.spec);
+      const saleDate = spec == null ? null : Number('20' + String(spec));
+
+      out.push([
+        null, sku, `${s.styleName} ${s.color} ${s.size}`, style, s.styleName, spec,
+        sizeR ? sizeR.group : null, sizeCode, s.size, colorCode, s.color, barcode,
+        s.vendorSku == null ? null : s.vendorSku, '件',
+        '001', catName('001'), brand, catName(brand), year, toNumIfNumeric(catName(year)),
+        seasonCode, catName(seasonCode), order, catName(order),
+        colAD, catName(colAD), colBC, catName(colBC), colEF, catName(colEF),
+        null, ' ', promoCode, catName(promoCode), major, catName(major),
+        wh, buyer, vendorR ? vendorR.code : null, '0', 'Y', 0.1,
+        costOrig, 'N', s.price, 'Y', s.price, 'Y', 'N',
+        cur || null, costOrig, costLocal, saleDate,
+        seasonCode, seasonNum, yy, tail, numCode, order, '20' + yy, s.vendor, vendorR ? vendorR.code : null
+      ]);
+    });
+    return { out, issues };
+  }
+
+  // 條碼對照表（給 360 雲盤）
+  function barcodeSheet(rows) {
+    const aoa = [['產品代號', '品名規格', '零售價', '顏色', '尺寸', '顏色&尺寸', '產品代號']];
+    rows.forEach(s => aoa.push([s.sku, s.name, s.price, s.color, s.size, `${s.color}${s.size}`, s.sku]));
+    return aoa;
+  }
+
+  // 微信通知
+  function wechatText(rows, dateStr) {
+    const styles = [];
+    const seen = new Set();
+    rows.forEach(s => { if (!seen.has(s.style)) { seen.add(s.style); styles.push(`${s.style} ${s.styleName}`); } });
+    return `【${dateStr}條碼如下】\n新增-\n${styles.join('\n')}\n\n請再留意，謝謝`;
+  }
+
+  return { norm, parseSource, convert, barcodeSheet, wechatText, HEADER };
+})();
+
+</script>
+<script>
+const BUILD = '2026-11-22 05:10';
+</script>
+<script>
+/* ===== Firebase ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyAcdAzwAi65EUnmXAlnnNdL53bNWsjEwZQ",
+  authDomain: "vvdouble-purchase.firebaseapp.com",
+  databaseURL: "https://vvdouble-purchase-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "vvdouble-purchase",
+  storageBucket: "vvdouble-purchase.firebasestorage.app",
+  messagingSenderId: "29856167196",
+  appId: "1:29856167196:web:b5d2f3c624acae226276d9"
+};
+let REF = null, AUTH = null, dbOn = false;
+try { firebase.initializeApp(firebaseConfig); AUTH = firebase.auth(); REF = firebase.database().ref('erp/tables'); } catch (e) { REF = null; AUTH = null; }
+
+const TABLE_DEFS = {
+  vendor:   { label: '廠商',     cols: [['name','廠商名稱'],['code','鼎新代號'],['cur','幣別'],['aliases','別名']] },
+  color:    { label: '顏色',     cols: [['name','顏色名稱'],['code','代號']] },
+  size:     { label: '尺寸',     cols: [['name','尺寸名稱'],['code','代號'],['group','尺寸組']] },
+  midcat:   { label: '中類',     cols: [['name','中類名稱'],['code','代號']] },
+  category: { label: '品號分類', cols: [['code','代號'],['name','名稱'],['group','群組'],['major','商品大類']] },
+  season:   { label: '季別',     cols: [['code','代號'],['num','數字']] },
+  buyer:    { label: '採購人員', cols: [['code','代號'],['name','姓名']] },
+};
+let tables = null, curTable = 'vendor';
+let srcRows = null, result = null, srcName = '';
+
+const $ = s => document.querySelector(s);
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function setDb(ok, txt) { $('#dbdot').className = ok === null ? '' : (ok ? 'ok' : 'bad'); $('#dbtxt').textContent = txt; }
+function gateErr(t) { $('#lgErr').textContent = t || ''; }
+
+/* ===== 登入後才讀對照表（對照表只存在資料庫，不放在網頁裡） ===== */
+function startDb() {
+  if (dbOn || !REF) return;
+  dbOn = true; setDb(null, '連線中');
+  REF.on('value', snap => {
+    document.body.classList.remove('locked'); gateErr('');
+    const v = snap.val();
+    if (!v || !v.vendor) { setDb(false, '對照表是空的'); return; }
+    tables = {};
+    Object.keys(TABLE_DEFS).forEach(k => tables[k] = Array.isArray(v[k]) ? v[k].filter(Boolean) : Object.values(v[k] || {}));
+    setDb(true, '對照表已同步');
+    renderBuyers(); renderGrid();
+    if (srcRows) runConvert();
+  }, err => {
+    /* 這個帳號不在名單內：留在登入畫面，不強制登出（同網域的其他工具共用登入狀態） */
+    REF.off(); dbOn = false; tables = null;
+    document.body.classList.add('locked');
+    const cur = AUTH && AUTH.currentUser && AUTH.currentUser.email;
+    gateErr((cur ? cur + ' ' : '') + '沒有使用權限，請改用有權限的帳號登入');
+  });
+}
+function stopDb() { if (REF) REF.off(); dbOn = false; tables = null; }
+
+if (!AUTH) gateErr('無法連線，請重新整理');
+else AUTH.onAuthStateChanged(u => {
+  /* 畫面等對照表讀到才解鎖，沒有權限的帳號不會看到工具內容 */
+  if (u) { $('#who').textContent = u.email || ''; gateErr('確認權限中'); stopDb(); startDb(); }
+  else { stopDb(); $('#who').textContent = ''; document.body.classList.add('locked'); gateErr(''); }
+});
+
+$('#loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!AUTH) return;
+  gateErr('');
+  const em = $('#lgEmail').value.trim(), pw = $('#lgPw').value;
+  $('#lgGo').disabled = true;
+  AUTH.signInWithEmailAndPassword(em, pw)
+    .catch(err => gateErr(err && err.code === 'auth/too-many-requests' ? '嘗試次數過多，請稍後再試' : '信箱或密碼不正確'))
+    .finally(() => { $('#lgGo').disabled = false; $('#lgPw').value = ''; });
+});
+$('#lgReset').addEventListener('click', () => {
+  if (!AUTH) return;
+  const em = $('#lgEmail').value.trim();
+  if (!em) { gateErr('請先輸入信箱'); return; }
+  AUTH.sendPasswordResetEmail(em).then(() => gateErr('重設密碼信已寄出')).catch(() => gateErr('寄送失敗，請確認信箱'));
+});
+$('#logout').addEventListener('click', () => { if (AUTH) AUTH.signOut(); });
+
+function saveTables(msg) {
+  renderGrid(); if (srcRows) runConvert();
+  if (!REF || !tables) { toast('尚未連線，無法儲存'); return; }
+  REF.set(tables).then(() => toast(msg || '已儲存')).catch(() => toast('儲存失敗'));
+}
+
+/* ===== Tabs ===== */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  $('#tab-conv').classList.toggle('hide', b.dataset.tab !== 'conv');
+  $('#tab-tables').classList.toggle('hide', b.dataset.tab !== 'tables');
+});
+
+/* ===== 檔案載入 ===== */
+const drop = $('#drop'), fileIn = $('#file');
+drop.onclick = () => fileIn.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
+fileIn.onchange = () => { if (fileIn.files[0]) loadFile(fileIn.files[0]); fileIn.value = ''; };
+
+function loadFile(f) {
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', codepage: 950 });
+      let rows = null, used = '';
+      for (const n of wb.SheetNames) {
+        const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null, raw: true });
+        try { const r = ERP.parseSource(aoa); if (r.length) { rows = r; used = n; break; } } catch (_) {}
+      }
+      if (!rows) throw new Error('找不到「產品代號」欄位');
+      srcRows = rows; srcName = f.name;
+      const styles = new Set(rows.map(r => r.style)).size;
+      $('#srcinfo').textContent = `${f.name} · ${used} · ${rows.length} 筆 / ${styles} 款`;
+      $('#run').disabled = false;
+      runConvert();
+    } catch (err) { toast(err.message); }
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+function renderBuyers() {
+  const sel = $('#buyer'), cur = sel.value;
+  sel.innerHTML = (tables.buyer || []).map(b => `<option value="${esc(b.code)}">${esc(b.code)} ${esc(b.name)}</option>`).join('');
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+/* ===== 轉換 ===== */
+$('#run').onclick = runConvert;
+['#buyer', '#rate', '#brand', '#wh'].forEach(s => $(s).onchange = () => srcRows && runConvert());
+
+function runConvert() {
+  if (!srcRows || !tables) return;
+  result = ERP.convert(srcRows, tables, { buyer: $('#buyer').value, rate: $('#rate').value, brand: $('#brand').value, warehouse: $('#wh').value });
+  $('#result').classList.remove('hide');
+  const styles = new Set(srcRows.map(r => r.style)).size;
+  const bad = result.issues.length;
+  const dateStr = specDate();
+  $('#chips').innerHTML = `<span class="chip">${srcRows.length} 筆</span><span class="chip">${styles} 款</span><span class="chip">上架 ${esc(dateStr || '—')}</span>` +
+    (bad ? `<span class="chip bad">${bad} 個問題</span>` : `<span class="chip good">檢查通過</span>`);
+  renderIssues();
+  renderPreview();
+  const blocking = result.issues.some(i => ['廠商', '顏色', '尺寸', '中類', '季別'].includes(i.field));
+  $('#dlErp').disabled = blocking;
+  $('#fname').textContent = `鼎新品號匯入_${dateStr || 'xxxxxx'}.xlsx`;
+}
+
+function specDate() {
+  const s = srcRows && srcRows.find(r => r.spec != null);
+  return s ? String(s.spec) : '';
+}
+
+function renderIssues() {
+  const box = $('#issues');
+  if (!result.issues.length) { box.classList.add('hide'); box.innerHTML = ''; return; }
+  box.classList.remove('hide');
+  // group by field+value
+  const g = new Map();
+  result.issues.forEach(i => { const k = i.field + '|' + i.value; if (!g.has(k)) g.set(k, { ...i, n: 0, skus: [] }); const o = g.get(k); o.n++; o.skus.push(i.sku); });
+  box.innerHTML = [...g.values()].map((o, k) => {
+    let fix = '';
+    if (o.field === '廠商') {
+      const opts = (tables.vendor || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hant')).map(v => `<option value="${esc(v.code)}">${esc(v.name)} ${esc(v.code)} ${esc(v.cur)}</option>`).join('');
+      fix = `<div class="fix"><select data-k="${k}"><option value="">對應到鼎新廠商…</option>${opts}</select><button class="btn sm" data-alias="${k}">設為別名</button><span class="muted">或</span><input type="text" placeholder="新代號" data-newcode="${k}"><select data-newcur="${k}"><option>RMB</option><option>NTD</option></select><button class="btn sm" data-newvendor="${k}">新增廠商</button></div>`;
+    } else if (o.field === '顏色') {
+      fix = `<div class="fix"><input type="text" placeholder="代號 例 050" data-code="${k}"><button class="btn sm" data-add="color" data-k="${k}">新增顏色</button></div>`;
+    } else if (o.field === '尺寸') {
+      fix = `<div class="fix"><input type="text" placeholder="代號" data-code="${k}"><input type="text" placeholder="尺寸組 例 B01" data-group="${k}"><button class="btn sm" data-add="size" data-k="${k}">新增尺寸</button></div>`;
+    } else if (o.field === '中類') {
+      const opts = (tables.category || []).filter(c => /類$/.test(String(c.group || ''))).map(c => `<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.name)}</option>`).join('');
+      fix = `<div class="fix"><select data-code="${k}"><option value="">對應到分類…</option>${opts}</select><button class="btn sm" data-add="midcat" data-k="${k}">新增中類</button></div>`;
+    } else if (o.field === '小類') {
+      const opts = (tables.category || []).filter(c => c.group === '促銷組合').map(c => `<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.name)}</option>`).join('');
+      fix = `<div class="fix"><select data-code="${k}"><option value="">對應到促銷組合…</option>${opts}</select><button class="btn sm" data-add="midcat" data-k="${k}">新增對照</button></div>`;
+    }
+    return `<div class="issue" data-row="${k}"><span class="tag">${esc(o.field)}</span><span class="val">${esc(o.value)}</span><span class="muted">${esc(o.msg)}</span><span class="cnt">${o.n} 筆</span>${fix}</div>`;
+  }).join('');
+  const groups = [...g.values()];
+  box.querySelectorAll('[data-alias]').forEach(b => b.onclick = () => {
+    const o = groups[b.dataset.alias]; const code = box.querySelector(`select[data-k="${b.dataset.alias}"]`).value;
+    if (!code) return toast('先選鼎新廠商');
+    const v = tables.vendor.find(x => String(x.code) === code); if (!v) return;
+    v.aliases = v.aliases || []; if (!v.aliases.includes(o.value)) v.aliases.push(o.value);
+    saveTables(`「${o.value}」已設為 ${v.name} 的別名`);
+  });
+  box.querySelectorAll('[data-newvendor]').forEach(b => b.onclick = () => {
+    const k = b.dataset.newvendor, o = groups[k];
+    const code = box.querySelector(`[data-newcode="${k}"]`).value.trim(), cur = box.querySelector(`[data-newcur="${k}"]`).value;
+    if (!code) return toast('填鼎新代號');
+    tables.vendor.push({ name: o.value, code, cur, aliases: [] });
+    saveTables(`已新增廠商 ${o.value} ${code}`);
+  });
+  box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, o = groups[k], t = b.dataset.add;
+    const code = box.querySelector(`[data-code="${k}"]`).value.trim();
+    if (!code) return toast('填代號');
+    if (t === 'color') tables.color.push({ name: o.value, code });
+    if (t === 'size') tables.size.push({ name: o.value, code: /^\d+$/.test(code) && code.length < 2 ? code : (/^\d+$/.test(code) && !code.startsWith('0') ? Number(code) : code), group: box.querySelector(`[data-group="${k}"]`).value.trim() });
+    if (t === 'midcat') tables.midcat.push({ name: o.value, code });
+    saveTables('已新增對照');
+  });
+}
+
+const PREVIEW_COLS = [1, 2, 5, 7, 9, 11, 12, 18, 20, 22, 24, 26, 28, 32, 34, 37, 38, 42, 44, 49, 51];
+const PREVIEW_LABEL = { 18: '年度', 20: '季節', 22: '上架次序', 24: '上身/外套', 26: '下身/連身', 28: '配件/鞋', 32: '促銷組合', 34: '商品大類', 49: '幣別', 51: '本幣成本' };
+function renderPreview() {
+  const hdr = ERP.HEADER[1];
+  const issueSkus = new Map(); result.issues.forEach(i => { if (!issueSkus.has(i.sku)) issueSkus.set(i.sku, new Set()); issueSkus.get(i.sku).add(i.field); });
+  const fieldCol = { '廠商': [38], '顏色': [9], '尺寸': [7], '中類': [24, 26, 28], '小類': [32], '成本': [42, 51], '零售價': [44], '季別': [20], '品號': [1], '商品大類': [34], '年度': [18], '上架次序': [22] };
+  let h = '<tr><th>#</th>' + PREVIEW_COLS.map(c => `<th>${esc(PREVIEW_LABEL[c] || hdr[c]).replace(/\n/g, ' ')}</th>`).join('') + '</tr>';
+  const body = result.out.map((r, i) => {
+    const bad = new Set(); (issueSkus.get(r[1]) ? [...issueSkus.get(r[1])] : []).forEach(f => (fieldCol[f] || []).forEach(c => bad.add(c)));
+    return `<tr><td class="muted">${i + 1}</td>` + PREVIEW_COLS.map(c => { const v = r[c]; const cls = (bad.has(c) ? 'bad ' : '') + (typeof v === 'number' ? 'num' : ''); return `<td class="${cls}">${v == null ? '' : esc(v)}</td>`; }).join('') + '</tr>';
+  }).join('');
+  $('#preview').innerHTML = `<table><thead>${h}</thead><tbody>${body}</tbody></table>`;
+}
+
+/* ===== 下載 ===== */
+$('#dlErp').onclick = () => {
+  const aoa = ERP.HEADER.concat(result.out);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = Array.from({ length: 62 }, (_, i) => ({ wch: i === 2 || i === 4 ? 40 : 12 }));
+  const wb = XLSX.utils.book_new();
+  const d = specDate();
+  XLSX.utils.book_append_sheet(wb, ws, `鼎新區(${d || '匯入'})`);
+  XLSX.writeFile(wb, `鼎新品號匯入_${d || 'xxxxxx'}.xlsx`);
+};
+$('#dlBar').onclick = () => {
+  const ws = XLSX.utils.aoa_to_sheet(ERP.barcodeSheet(srcRows));
+  ws['!cols'] = [{ wch: 20 }, { wch: 44 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 20 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '條碼對照表');
+  XLSX.writeFile(wb, `條碼對照表_${specDate() || 'xxxxxx'}.xlsx`);
+};
+$('#cpWx').onclick = async () => {
+  const d = specDate(); const mmdd = d ? d.slice(2) : '';
+  const txt = ERP.wechatText(srcRows, mmdd);
+  try { await navigator.clipboard.writeText(txt); toast('已複製'); } catch (_) { prompt('複製以下文字', txt); }
+};
+
+/* ===== 對照表編輯 ===== */
+function renderSubtabs() {
+  $('#subtabs').innerHTML = Object.entries(TABLE_DEFS).map(([k, d]) => `<button class="subtab ${k === curTable ? 'on' : ''}" data-t="${k}">${d.label}<small>${(tables && tables[k] || []).length}</small></button>`).join('');
+  $('#subtabs').querySelectorAll('.subtab').forEach(b => b.onclick = () => { curTable = b.dataset.t; $('#filter').value = ''; renderGrid(); });
+}
+function renderGrid() {
+  if (!tables) return;
+  renderSubtabs();
+  const def = TABLE_DEFS[curTable], rows = tables[curTable] || [];
+  const q = ERP.norm($('#filter').value);
+  let h = '<tr><th style="width:36px"></th>' + def.cols.map(c => `<th>${c[1]}</th>`).join('') + '</tr>';
+  const body = rows.map((r, i) => {
+    if (q && !def.cols.some(c => ERP.norm(Array.isArray(r[c[0]]) ? r[c[0]].join(' ') : r[c[0]]).includes(q))) return '';
+    return `<tr><td><button class="x" data-del="${i}" title="刪除">×</button></td>` + def.cols.map(c => {
+      if (c[0] === 'aliases') {
+        const al = (r.aliases || []).map((a, j) => `<span class="alias">${esc(a)}<b data-ra="${i}:${j}">×</b></span>`).join('');
+        return `<td>${al}<input type="text" placeholder="＋別名" data-aa="${i}" style="min-width:70px;width:90px"></td>`;
+      }
+      return `<td><input type="text" value="${esc(r[c[0]])}" data-i="${i}" data-f="${c[0]}"></td>`;
+    }).join('') + '</tr>';
+  }).join('');
+  $('#tgrid').innerHTML = `<table><thead>${h}</thead><tbody>${body}</tbody></table>`;
+  $('#tgrid').querySelectorAll('input[data-f]').forEach(inp => inp.onchange = () => {
+    const r = rows[inp.dataset.i], f = inp.dataset.f; let v = inp.value.trim();
+    if (f === 'code' && curTable === 'size' && /^\d+$/.test(v) && !v.startsWith('0')) v = Number(v);
+    if (f === 'code' && curTable === 'category' && /^\d{4}$/.test(v)) v = Number(v);
+    r[f] = v === '' ? null : v; saveTables();
+  });
+  $('#tgrid').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const r = rows[b.dataset.del]; if (confirm(`刪除「${r.name || r.code}」？`)) { rows.splice(b.dataset.del, 1); saveTables('已刪除'); } });
+  $('#tgrid').querySelectorAll('[data-aa]').forEach(inp => inp.onchange = () => { const v = inp.value.trim(); if (!v) return; const r = rows[inp.dataset.aa]; r.aliases = r.aliases || []; r.aliases.push(v); saveTables('已加別名'); });
+  $('#tgrid').querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.ra.split(':'); rows[i].aliases.splice(j, 1); saveTables(); });
+}
+$('#filter').oninput = renderGrid;
+$('#addRow').onclick = () => { const o = {}; TABLE_DEFS[curTable].cols.forEach(c => o[c[0]] = c[0] === 'aliases' ? [] : ''); tables[curTable].unshift(o); renderGrid(); $('#tgrid').querySelector('input[data-f]')?.focus(); };
+$('#togglePaste').onclick = () => $('#pasteBox').classList.toggle('hide');
+$('#pasteCancel').onclick = () => $('#pasteBox').classList.add('hide');
+$('#pasteGo').onclick = () => {
+  const def = TABLE_DEFS[curTable];
+  const lines = $('#pasteTa').value.split(/\r?\n/).map(l => l.split('\t')).filter(l => l.some(c => c.trim()));
+  if (!lines.length) return;
+  const first = lines[0].map(x => x.trim());
+  const isHeader = def.cols.some(c => first.includes(c[1]));
+  const data = isHeader ? lines.slice(1) : lines;
+  const old = tables[curTable] || [];
+  const next = data.map(l => { const o = {}; def.cols.forEach((c, i) => { if (c[0] === 'aliases') { const prev = old.find(p => String(p.name) === (l[0] || '').trim()); o.aliases = prev ? (prev.aliases || []) : []; } else { let v = (l[i] || '').trim(); if (curTable === 'size' && c[0] === 'code' && /^\d+$/.test(v) && !v.startsWith('0')) v = Number(v); if (curTable === 'category' && c[0] === 'code' && /^\d{4}$/.test(v)) v = Number(v); o[c[0]] = v === '' ? null : v; } }); return o; }).filter(o => o.name != null || o.code != null);
+  if (!confirm(`用 ${next.length} 列覆蓋「${def.label}」（原 ${old.length} 列）？`)) return;
+  tables[curTable] = next; $('#pasteBox').classList.add('hide'); $('#pasteTa').value = '';
+  saveTables('已覆蓋');
+};
+</script>
+</body>
+</html>
